@@ -1,0 +1,45 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: orders-postgres
+    environment:
+      POSTGRES_DB: ordersdb
+      POSTGRES_USER: orders_user
+      POSTGRES_PASSWORD: orders_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders_user -d ordersdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - orders-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orders-api
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_R2DBC_URL: r2dbc:postgresql://postgres:5432/ordersdb
+      SPRING_R2DBC_USERNAME: orders_user
+      SPRING_R2DBC_PASSWORD: orders_pass
+      SERVER_PORT: 8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - orders-network
+
+volumes:
+  postgres_data:
+
+networks:
+  orders-network:
+    driver: bridge
